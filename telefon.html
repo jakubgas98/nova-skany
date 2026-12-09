@@ -1,0 +1,306 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#3a444c">
+<title>Skany dokumentów – telefon</title>
+<style>
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; }
+  body { margin: 0; font: 16px/1.45 Roboto, -apple-system, "Segoe UI", "Helvetica Neue", Arial, sans-serif; color: #333; background: #f3f3f3; }
+  header { position: sticky; top: 0; z-index: 5; padding: 12px 16px calc(12px) ; padding-top: max(12px, env(safe-area-inset-top)); background: #3a444c; color: #fff; }
+  header h1 { margin: 0; font-size: 18px; font-weight: 500; }
+  .stan { display: flex; align-items: center; gap: 8px; margin: 6px 0 0; font-size: 14px; color: #dfe6ea; }
+  .stan i { width: 10px; height: 10px; border-radius: 50%; background: #e99002; flex: none; }
+  .stan.ok i { background: #43ac6a; }
+  .stan.blad i { background: #f04124; }
+  main { padding: 16px; max-width: 560px; margin: 0 auto; }
+  .przyciski { display: grid; gap: 10px; }
+  button, .btn { -webkit-appearance: none; appearance: none; display: flex; align-items: center; justify-content: center; gap: 10px; width: 100%; min-height: 56px; padding: 0 16px; border: 1px solid transparent; border-radius: 0; font: inherit; font-size: 18px; cursor: pointer; }
+  .glowny { background: #008cba; border-color: #0079a1; color: #fff; }
+  .glowny:active { background: #0079a1; }
+  .drugi { background: #e7e7e7; border-color: #ccc; color: #333; min-height: 48px; font-size: 16px; }
+  button:disabled { opacity: .45; cursor: default; }
+  svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+  h2 { margin: 22px 0 8px; font-size: 16px; font-weight: 500; }
+  ol { list-style: none; margin: 0; padding: 0; background: #fff; border: 1px solid #ddd; }
+  ol:empty { display: none; }
+  li { display: grid; grid-template-columns: 52px 1fr auto; gap: 12px; align-items: center; padding: 8px 10px; }
+  li + li { border-top: 1px solid #eee; }
+  li img { width: 52px; height: 68px; object-fit: cover; background: #eee; border: 1px solid #ddd; }
+  li .ikona-pdf { width: 52px; height: 68px; display: grid; place-items: center; background: #f5f5f5; border: 1px solid #ddd; font-size: 12px; color: #777; }
+  li b { display: block; font-weight: 500; }
+  li span { font-size: 14px; color: #777; }
+  li.ok span { color: #3c763d; }
+  li.blad span { color: #a94442; }
+  li .ponow { width: auto; min-height: 36px; font-size: 14px; padding: 0 12px; background: #e7e7e7; border-color: #ccc; }
+  .pusto { padding: 14px; background: #fff; border: 1px solid #ddd; color: #777; font-size: 15px; }
+  .rady { margin: 0; padding-left: 20px; color: #555; font-size: 15px; }
+  .rady li { display: list-item; padding: 0; border: 0; }
+  footer { padding: 4px 16px max(20px, env(safe-area-inset-bottom)); max-width: 560px; margin: 0 auto; color: #777; font-size: 13px; }
+  .komunikat { margin: 0 0 14px; padding: 12px 14px; background: #fcf8e3; border: 1px solid #f2e2b0; color: #8a6d3b; font-size: 15px; }
+  .komunikat.blad { background: #f2dede; border-color: #ebccd1; color: #a94442; }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Skany dokumentów</h1>
+  <p class="stan" id="stan" role="status"><i></i><span>Łączę z komputerem…</span></p>
+</header>
+<main>
+  <p class="komunikat" id="komunikat" hidden></p>
+  <div class="przyciski">
+    <button class="glowny" id="zdjecie" disabled>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8.5A2.5 2.5 0 0 1 6.5 6h1.7l1.3-2h5l1.3 2h1.7A2.5 2.5 0 0 1 20 8.5v9a2.5 2.5 0 0 1-2.5 2.5h-11A2.5 2.5 0 0 1 4 17.5z"/><circle cx="12" cy="12.5" r="3.6"/></svg>
+      Zrób zdjęcie kartki
+    </button>
+    <button class="drugi" id="wybierz" disabled>Wybierz zdjęcie lub PDF z telefonu</button>
+  </div>
+  <input type="file" id="aparat" accept="image/*" capture="environment" hidden>
+  <input type="file" id="galeria" accept="image/*,application/pdf" multiple hidden>
+  <h2>Wysłane strony</h2>
+  <p class="pusto" id="pusto">Jeszcze nic. Zrób zdjęcie pierwszej kartki.</p>
+  <ol id="lista"></ol>
+  <h2>Jak zrobić dobre zdjęcie</h2>
+  <ul class="rady">
+    <li>Połóż kartkę na ciemnym blacie.</li>
+    <li>Trzymaj telefon równo nad kartką, cała kartka w kadrze.</li>
+    <li>Uważaj na cień od ręki i telefonu. Lampa błyskowa nie jest potrzebna.</li>
+  </ul>
+</main>
+<footer>
+  <p>Zdjęcia idą zaszyfrowane prosto do komputera w przychodni, do okna „Skany” w Optimed. Wszystkie kartki jednego pacjenta wysyłaj razem.</p>
+</footer>
+<script>
+(function () {
+  'use strict';
+  var $ = function (id) { return document.getElementById(id); };
+  var lokalnie = /^(127\.0\.0\.1|localhost)$/.test(location.hostname);
+  var param = new URLSearchParams(location.search);
+  var LIB = (lokalnie && param.get('lib')) || 'https://cdn.jsdelivr.net/npm/peerjs@1.5.5/dist/peerjs.min.js';
+  var SERWER = lokalnie && param.get('serwer');
+  var para = String(window.NMG_PAROWANIE || location.hash.slice(1)).split('.');
+  var pcId = para[0], kluczTxt = para[1];
+  var klucz = null, peer = null, conn = null, koniec = false, nr = 0, prob = 0, blokada = null;
+  var pozycje = [];
+
+  function stan(tekst, rodzaj) {
+    var el = $('stan');
+    el.className = 'stan' + (rodzaj ? ' ' + rodzaj : '');
+    el.querySelector('span').textContent = tekst;
+  }
+  function komunikat(tekst, blad) {
+    var el = $('komunikat');
+    el.hidden = !tekst;
+    el.className = 'komunikat' + (blad ? ' blad' : '');
+    el.textContent = tekst || '';
+  }
+  function przyciski(wl) { $('zdjecie').disabled = !wl; $('wybierz').disabled = !wl; }
+  function zB64(s) {
+    s = s.replace(/-/g, '+').replace(/_/g, '/');
+    while (s.length % 4) s += '=';
+    var b = atob(s), a = new Uint8Array(b.length);
+    for (var i = 0; i < b.length; i++) a[i] = b.charCodeAt(i);
+    return a;
+  }
+  function urzadzenie() {
+    var ua = navigator.userAgent;
+    if (/iPhone/.test(ua)) return 'iPhone';
+    if (/iPad/.test(ua)) return 'iPad';
+    var m = /Android[^;]*;\s*([^;)]+?)(?:\s+Build|\))/.exec(ua);
+    if (m && m[1] && !/^(K|wv)$/.test(m[1].trim())) return m[1].trim().slice(0, 24);
+    if (/Android/.test(ua)) return 'Android';
+    return 'telefon';
+  }
+  async function szyfruj(dane) {
+    var iv = crypto.getRandomValues(new Uint8Array(12));
+    var c = await crypto.subtle.encrypt({ name: 'AES-GCM', iv: iv, additionalData: new TextEncoder().encode(pcId) }, klucz, dane);
+    return { iv: iv, c: new Uint8Array(c) };
+  }
+
+  if (!pcId || !kluczTxt || !/^nsk-[a-z0-9]{16,}$/.test(pcId)) {
+    stan('Brak połączenia', 'blad');
+    komunikat('Ten link jest niepełny. Zeskanuj kod z okna „Skany dokumentów pacjenta” w Optimed.', true);
+    return;
+  }
+  if (!window.crypto || !crypto.subtle) {
+    stan('Brak połączenia', 'blad');
+    komunikat('Ta przeglądarka nie obsługuje szyfrowania. Otwórz link w Safari albo Chrome.', true);
+    return;
+  }
+
+  function opcjePeer() {
+    var o = { debug: 0 };
+    if (SERWER) { var hp = SERWER.split(':'); o.host = hp[0]; o.port = +hp[1] || 9000; o.path = '/'; o.secure = false; }
+    return o;
+  }
+  function start() {
+    peer = new window.Peer(undefined, opcjePeer());
+    peer.on('open', function () { polacz(); });
+    peer.on('disconnected', function () { if (!koniec) setTimeout(function () { if (peer && !peer.destroyed && peer.disconnected) peer.reconnect(); }, 2000); });
+    peer.on('error', function (e) {
+      if (koniec) return;
+      if (e && e.type === 'peer-unavailable') {
+        stan('Komputer nie odpowiada', 'blad');
+        komunikat('Otwórz w Optimed okno „Skany dokumentów pacjenta” na komputerze, z którego był kod. Połączę się sam.');
+        setTimeout(polacz, 4000);
+      } else if (e && (e.type === 'network' || e.type === 'server-error' || e.type === 'socket-error' || e.type === 'socket-closed')) {
+        stan('Brak internetu – próbuję ponownie…', 'blad');
+        setTimeout(function () { if (peer && peer.destroyed) start(); else if (peer && peer.disconnected) peer.reconnect(); }, 4000);
+      }
+    });
+  }
+  function polacz() {
+    if (koniec || !peer || peer.destroyed) return;
+    if (conn && conn.open) return;
+    if (peer.disconnected) { peer.reconnect(); return; }
+    stan('Łączę z komputerem…');
+    var c = peer.connect(pcId, { reliable: true, serialization: 'binary' });
+    conn = c;
+    var licznik = setTimeout(function () { if (!c.open && conn === c) { try { c.close(); } catch (e) {} polacz(); } }, 15000);
+    c.on('open', async function () {
+      clearTimeout(licznik);
+      prob = 0;
+      var w = await szyfruj(new TextEncoder().encode(JSON.stringify({ urz: urzadzenie() })));
+      c.send({ t: 'witaj', iv: w.iv, c: w.c });
+      stan('Połączono z komputerem', 'ok');
+      komunikat('');
+      przyciski(true);
+      wyslijZalegle();
+    });
+    c.on('data', function (d) {
+      if (!d || typeof d !== 'object') return;
+      if (d.t === 'ok') { var p = pozycje.find(function (x) { return x.n === d.n; }); if (p) ustaw(p, 'ok'); }
+      if (d.t === 'odlacz') {
+        koniec = true;
+        przyciski(false);
+        stan('Rozłączono', 'blad');
+        komunikat('Komputer zakończył połączenie. Żeby skanować dalej, zeskanuj nowy kod z okna „Skany” w Optimed.', true);
+        try { c.close(); peer.destroy(); } catch (e) {}
+      }
+    });
+    c.on('close', function () {
+      clearTimeout(licznik);
+      if (conn !== c || koniec) return;
+      przyciski(false);
+      stan('Połączenie przerwane – łączę ponownie…', 'blad');
+      pozycje.forEach(function (p) { if (p.stan === 'wysylam') ustaw(p, 'czeka'); });
+      setTimeout(polacz, Math.min(10000, 1500 * (++prob)));
+    });
+  }
+
+  // zdjęcie: obrót z EXIF, najdłuższy bok do 2600 px, JPEG – szybciej idzie i wystarcza do czytania
+  function obraz(plik) {
+    return new Promise(function (ok, blad) {
+      var url = URL.createObjectURL(plik), img = new Image();
+      img.onload = function () {
+        var s = Math.min(1, 2600 / Math.max(img.naturalWidth, img.naturalHeight));
+        var c = document.createElement('canvas');
+        c.width = Math.round(img.naturalWidth * s);
+        c.height = Math.round(img.naturalHeight * s);
+        c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+        URL.revokeObjectURL(url);
+        var m = document.createElement('canvas'), ms = 120 / Math.max(c.width, c.height);
+        m.width = Math.round(c.width * ms); m.height = Math.round(c.height * ms);
+        m.getContext('2d').drawImage(c, 0, 0, m.width, m.height);
+        c.toBlob(function (b) { b ? ok({ blob: b, mini: m.toDataURL('image/jpeg', 0.7) }) : blad(new Error('jpeg')); }, 'image/jpeg', 0.85);
+      };
+      img.onerror = function () { URL.revokeObjectURL(url); blad(new Error('obraz')); };
+      img.src = url;
+    });
+  }
+  function ustaw(p, s) {
+    p.stan = s;
+    p.li.className = s === 'ok' ? 'ok' : s === 'blad' ? 'blad' : '';
+    p.opis.textContent = { przygotowuje: 'przygotowuję…', czeka: 'czeka na połączenie', wysylam: 'wysyłam…', ok: 'jest w komputerze ✓', blad: 'nie wysłano' }[s] || s;
+    p.ponow.hidden = s !== 'blad';
+  }
+  function dodajPozycje(nazwa) {
+    nr++;
+    var li = document.createElement('li');
+    li.innerHTML = '<span class="ikona-pdf">PDF</span><div><b></b><span></span></div><button class="ponow" hidden>Wyślij ponownie</button>';
+    li.querySelector('b').textContent = nazwa || ('Zdjęcie ' + nr);
+    $('lista').appendChild(li);
+    $('pusto').hidden = true;
+    var p = { n: nr, u: Math.random().toString(36).slice(2) + Date.now().toString(36), li: li, opis: li.querySelector('div span'), ponow: li.querySelector('.ponow'), stan: '' };
+    p.ponow.onclick = function () { wyslij(p); };
+    pozycje.push(p);
+    ustaw(p, 'przygotowuje');
+    li.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+    return p;
+  }
+  async function przyjmij(pliki) {
+    for (var i = 0; i < pliki.length; i++) {
+      var f = pliki[i];
+      var pdf = f.type === 'application/pdf' || /\.pdf$/i.test(f.name || '');
+      var p = dodajPozycje(pdf ? (f.name || 'Dokument PDF') : 'Zdjęcie ' + (nr + 1));
+      try {
+        if (pdf) {
+          if (f.size > 25 * 1024 * 1024) throw new Error('za duży');
+          p.dane = new Uint8Array(await f.arrayBuffer());
+          p.meta = { nazwa: f.name || 'dokument.pdf', typ: 'application/pdf' };
+        } else {
+          var o = await obraz(f);
+          var img = document.createElement('img');
+          img.src = o.mini;
+          img.alt = '';
+          p.li.replaceChild(img, p.li.firstChild);
+          p.dane = new Uint8Array(await o.blob.arrayBuffer());
+          p.meta = { nazwa: 'zdjecie-' + p.n + '.jpg', typ: 'image/jpeg' };
+        }
+        wyslij(p);
+      } catch (e) {
+        ustaw(p, 'blad');
+        p.opis.textContent = 'nie mogę otworzyć pliku';
+        p.ponow.hidden = true;
+      }
+    }
+  }
+  async function wyslij(p) {
+    if (!p.dane) return;
+    if (!conn || !conn.open) { ustaw(p, 'czeka'); return; }
+    ustaw(p, 'wysylam');
+    try {
+      var m = await szyfruj(new TextEncoder().encode(JSON.stringify(p.meta)));
+      var c = await szyfruj(p.dane);
+      conn.send({ t: 'plik', n: p.n, u: p.u, iv1: m.iv, m: m.c, iv2: c.iv, c: c.c });
+      setTimeout(function () { if (p.stan === 'wysylam') ustaw(p, 'blad'); }, 60000);
+    } catch (e) { ustaw(p, 'blad'); }
+  }
+  function wyslijZalegle() { pozycje.forEach(function (p) { if (p.stan === 'czeka' || p.stan === 'blad') wyslij(p); }); }
+
+  function trzymajEkran() {
+    if (!('wakeLock' in navigator) || blokada) return;
+    navigator.wakeLock.request('screen').then(function (b) { blokada = b; b.addEventListener('release', function () { blokada = null; }); }).catch(function () {});
+  }
+  $('zdjecie').onclick = function () { trzymajEkran(); $('aparat').click(); };
+  $('wybierz').onclick = function () { trzymajEkran(); $('galeria').click(); };
+  $('aparat').onchange = function () { var f = Array.prototype.slice.call(this.files); this.value = ''; przyjmij(f); };
+  $('galeria').onchange = function () { var f = Array.prototype.slice.call(this.files); this.value = ''; przyjmij(f); };
+  document.addEventListener('visibilitychange', function () {
+    if (document.hidden || koniec) return;
+    trzymajEkran();
+    if (peer && peer.disconnected && !peer.destroyed) peer.reconnect();
+    else if (!conn || !conn.open) polacz();
+  });
+  window.__nmgTestPrzyjmij = przyjmij;
+
+  crypto.subtle.importKey('raw', zB64(kluczTxt), 'AES-GCM', false, ['encrypt']).then(function (k) {
+    klucz = k;
+    var s = document.createElement('script');
+    s.src = LIB;
+    s.onload = start;
+    s.onerror = function () { stan('Brak internetu', 'blad'); komunikat('Nie mogę pobrać potrzebnych plików. Sprawdź internet w telefonie i odśwież stronę.', true); };
+    document.head.appendChild(s);
+  }).catch(function () {
+    stan('Brak połączenia', 'blad');
+    komunikat('Kod jest uszkodzony. Zeskanuj go jeszcze raz z okna „Skany” w Optimed.', true);
+  });
+})();
+</script>
+</body>
+</html>
