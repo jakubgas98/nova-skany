@@ -1,0 +1,543 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#102136">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Moje Zdrowie">
+<title>Moje Zdrowie – ankieta</title>
+<!--
+  Ankieta „Moje Zdrowie” na tablet w przychodni Nova. Strona nie zawiera żadnych danych pacjentów i nic nie zapisuje na dysku tabletu
+  poza parą kluczy do połączenia z komputerem rejestracji i wielkością liter. Odpowiedzi są tylko w pamięci karty, idą zaszyfrowane
+  (AES-GCM, klucz z kodu QR) prosto do komputera z Optimedem i znikają z tabletu po odebraniu albo po 20 minutach bez dotknięcia.
+-->
+<style>
+  :root { --atrament: #102136; --atrament2: #4a5a6d; --tlo: #eef1f4; --karta: #fff; --linia: #c9d1da; --marka: #fc5e31; --ok: #23794a; --blad: #b3261e; --r: 1; }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { height: 100%; margin: 0; overscroll-behavior: none; }
+  body { font: 400 calc(20px * var(--r))/1.4 Roboto, -apple-system, "Segoe UI", "Helvetica Neue", Arial, sans-serif; color: var(--atrament); background: var(--tlo); -webkit-text-size-adjust: 100%; -webkit-user-select: none; user-select: none; touch-action: manipulation; display: flex; flex-direction: column; }
+  body.duze { --r: 1.22; }
+  [hidden] { display: none !important; }
+  button { font: inherit; color: inherit; cursor: pointer; -webkit-appearance: none; appearance: none; }
+  :focus-visible { outline: 4px solid #6aa5ff; outline-offset: 2px; }
+
+  header { flex: none; background: var(--atrament); color: #fff; padding: max(14px, env(safe-area-inset-top)) 28px 14px; display: flex; align-items: center; gap: 20px; }
+  header .gdzie { flex: 1; min-width: 0; }
+  header h1 { margin: 0; font-size: calc(22px * var(--r)); font-weight: 600; line-height: 1.2; }
+  header .ile { font-size: calc(16px * var(--r)); color: #b9c5d2; }
+  .litery { flex: none; width: 60px; height: 52px; border: 1px solid #52647a; border-radius: 10px; background: none; color: #fff; font-weight: 700; font-size: 22px; }
+  .litery small { font-size: 15px; }
+  .postep { flex: none; height: 8px; background: #d5dbe2; }
+  .postep i { display: block; height: 100%; width: 0; background: var(--marka); transition: width .25s; }
+  .siec { flex: none; padding: 10px 28px; background: #fff3cd; color: #6b4e00; font-size: calc(17px * var(--r)); }
+
+  main { flex: 1; min-height: 0; overflow-y: auto; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; padding: 28px 28px 60px; scroll-padding: 24px; }
+  .sr { max-width: 940px; margin: 0 auto; }
+  .wstep { margin: 0 0 22px; font-size: calc(23px * var(--r)); font-weight: 600; line-height: 1.35; }
+  .wstep.mala { font-weight: 400; font-size: calc(19px * var(--r)); color: var(--atrament2); }
+  .grupa { margin: 34px 0 14px; font-size: calc(23px * var(--r)); font-weight: 600; }
+  .pyt:first-child .grupa, .grupa:first-child { margin-top: 0; }
+  .pyt { margin: 0 0 30px; scroll-margin: 24px; }
+  .pyt h2 { margin: 0 0 12px; font-size: calc(23px * var(--r)); font-weight: 600; line-height: 1.32; text-wrap: pretty; }
+  .pyt.wgr h2 { font-weight: 500; }
+  .pyt .wyj { margin: -4px 0 14px; font-size: calc(18px * var(--r)); color: var(--atrament2); }
+  .pyt .bl { margin: 10px 0 0; font-size: calc(18px * var(--r)); font-weight: 600; color: var(--blad); }
+  .pyt.brak h2 { color: var(--blad); }
+  .odp { display: grid; gap: 10px; }
+  .odp.rzad { grid-template-columns: repeat(var(--n), minmax(0, 1fr)); }
+  .odp button { min-height: calc(66px * var(--r)); padding: 10px 20px; border: 2px solid var(--linia); border-radius: 12px; background: var(--karta); font-size: calc(21px * var(--r)); font-weight: 500; line-height: 1.25; text-align: left; display: flex; align-items: center; gap: 14px; }
+  .odp.rzad button { justify-content: center; text-align: center; padding: 10px 12px; }
+  .odp button::before { content: ""; flex: none; width: 26px; height: 26px; border: 2px solid #8794a3; border-radius: 50%; background: #fff; }
+  .odp.wiele button::before { border-radius: 6px; }
+  .odp button[aria-checked="true"] { background: var(--atrament); border-color: var(--atrament); color: #fff; }
+  .odp button[aria-checked="true"]::before { border-color: #fff; background: var(--marka); box-shadow: inset 0 0 0 5px var(--atrament); }
+  .odp button:active { border-color: var(--atrament); }
+  .liczba { display: flex; align-items: center; gap: 14px; }
+  .liczba input { width: 220px; height: calc(80px * var(--r)); padding: 0 20px; border: 2px solid var(--linia); border-radius: 12px; background: #fff; font: 600 calc(38px * var(--r))/1 inherit; font-family: inherit; color: var(--atrament); text-align: right; user-select: text; -webkit-user-select: text; }
+  .liczba input:focus { border-color: var(--atrament); outline: none; }
+  .liczba span { font-size: calc(26px * var(--r)); color: var(--atrament2); }
+
+  footer { flex: none; background: #fff; border-top: 1px solid var(--linia); padding: 14px 28px max(14px, env(safe-area-inset-bottom)); display: flex; gap: 16px; justify-content: space-between; }
+  .kr { min-width: 190px; min-height: 68px; padding: 0 30px; border: 2px solid var(--atrament); border-radius: 12px; background: #fff; font-size: calc(22px * var(--r)); font-weight: 600; }
+  .kr.dalej { border-color: #8794a3; color: var(--atrament2); margin-left: auto; min-width: 260px; }
+  .kr.dalej.gotowy { background: var(--marka); border-color: var(--marka); color: #102136; }
+
+  .cale { min-height: 100%; display: flex; flex-direction: column; align-items: flex-start; justify-content: center; max-width: 760px; margin: 0 auto; }
+  .cale h2 { margin: 0 0 16px; font-size: calc(40px * var(--r)); line-height: 1.15; font-weight: 700; text-wrap: balance; }
+  .cale p { margin: 0 0 18px; font-size: calc(23px * var(--r)); color: var(--atrament2); text-wrap: pretty; }
+  .cale .kr { margin-top: 18px; }
+  .cale .drobne { font-size: calc(18px * var(--r)); }
+  .znak { width: 84px; height: 84px; margin-bottom: 26px; fill: none; stroke: var(--marka); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  .znak.ok { stroke: var(--ok); }
+
+  .spis { margin: 0 0 26px; background: #fff; border: 1px solid var(--linia); border-radius: 12px; overflow: hidden; }
+  .spis h3 { margin: 0; padding: 14px 20px; display: flex; align-items: center; justify-content: space-between; gap: 12px; font-size: calc(21px * var(--r)); background: #f7f9fb; border-bottom: 1px solid var(--linia); }
+  .spis h3 button { min-height: 48px; padding: 0 20px; border: 2px solid var(--atrament); border-radius: 10px; background: #fff; font-size: calc(18px * var(--r)); font-weight: 600; }
+  .spis dl { margin: 0; padding: 8px 20px 12px; }
+  .spis dl div { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, auto); gap: 18px; padding: 9px 0; border-bottom: 1px solid #edf0f3; font-size: calc(19px * var(--r)); }
+  .spis dl div:last-child { border: 0; }
+  .spis dt { color: var(--atrament2); }
+  .spis dd { margin: 0; font-weight: 600; text-align: right; }
+
+  @media (max-width: 640px) {
+    header, footer { padding-left: 16px; padding-right: 16px; }
+    main { padding: 20px 16px 40px; }
+    .kr { min-width: 0; flex: 1; padding: 0 12px; } .kr.dalej { min-width: 0; flex: 1.6; }
+    .odp.rzad.trzy { grid-template-columns: 1fr; } .odp.rzad.trzy button { justify-content: flex-start; text-align: left; padding: 10px 20px; }
+  }
+  @media (prefers-reduced-motion: reduce) { * { transition: none !important; scroll-behavior: auto !important; } }
+</style>
+</head>
+<body>
+<header>
+  <div class="gdzie"><h1 id="tytul">Moje Zdrowie</h1><div class="ile" id="ile"></div></div>
+  <button class="litery" id="litery" aria-label="Większe litery"><small>A</small>A</button>
+</header>
+<div class="postep" aria-hidden="true"><i id="pasek"></i></div>
+<div class="siec" id="siec" role="status" hidden></div>
+<main id="main"><div class="sr" id="sr"></div></main>
+<footer id="stopka" hidden><button class="kr" id="wstecz">Wstecz</button><button class="kr dalej" id="dalej">Dalej</button></footer>
+<script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.5/dist/peerjs.min.js" integrity="sha384-x0YgkOr/3UOZP2CRDxGW9e0Q+2Qjyr3uJrm4xU32Y7ZCNAo7Cc7bjhrZMi/dwczu" crossorigin="anonymous"></script>
+<script>
+'use strict';
+(function () {
+  // RDZEN-START (ten sam tekst w dodatku i w tablet.html; zmieniaj w dodatku, potem: python3 sklej.py)
+  const RDZEN = (function () {
+    // Kwestionariusz bilansu zdrowia osoby dorosłej (KBZOD), treść pytań jak na druku dla POZ (czerwiec 2025).
+    const WERSJA = '2025-06/1';
+    const TN = ['Tak', 'Nie'], TNW = ['Tak', 'Nie', 'Nie wiem'], TNT = ['Tak', 'Nie', 'Trudno powiedzieć'];
+    const CZESTO = ['Wcale nie dokuczały', 'Kilka dni', 'Więcej niż połowę dni', 'Niemal codziennie'];
+    const PAL_P = 'Tak, papierosy', PAL_T = 'Tak, tytoń podgrzewany', PAL_L = 'Tak, liquid';
+    const tak = (o, n) => o[n] === 'Tak';
+    const pali = o => Array.isArray(o['8.1']) && (o['8.1'].includes(PAL_P) || o['8.1'].includes(PAL_T));
+    const phq2 = o => tak(o, '14.1') && tak(o, '14.2');
+    const wiek = c => c.dzis - c.rok;   // program liczy wiek rocznikowo
+    const WSTEP_PHQ = 'Jak często w ciągu ostatnich 2 tygodni występowały u Ciebie następujące problemy?';
+    const PORCJA = 'Jedna porcja alkoholu to: szklanka piwa 5% (250 ml), kieliszek wina 12% (100 ml), kieliszek wódki 40% (30 ml) albo mocniejsze wino lub nalewka 18% (75 ml).';
+
+    // n – numer z druku, t – pytanie, k – skrót dla personelu, o – odpowiedzi, gdy – kiedy pytanie się pokazuje
+    const EKRANY = [
+      { tytul: 'Wzrost i waga', pytania: [
+        { n: '1.1', t: 'Wzrost', k: 'Wzrost', liczba: [100, 230, 0], jedn: 'cm' },
+        { n: '1.2', t: 'Masa ciała', k: 'Masa ciała', liczba: [30, 300, 1], jedn: 'kg' }] },
+      { tytul: 'O Tobie', pytania: [
+        { n: '2.1', t: 'Wykształcenie', k: 'Wykształcenie', o: ['Podstawowe', 'Gimnazjalne', 'Zawodowe, średnie', 'Wyższe'] },
+        { n: '2.2', t: 'Czy mieszkasz sam/a?', k: 'Mieszka sam/a', o: TN }] },
+      { tytul: 'Choroby rodziców', pytania: [
+        { n: '3.1', g: 'Czy u ojca rozpoznano przed 55. rokiem życia:', t: 'Udar mózgu', k: 'Ojciec przed 55 r.ż.: udar', o: TNW },
+        { n: '3.2', t: 'Zawał serca', k: 'Ojciec przed 55 r.ż.: zawał', o: TNW },
+        { n: '3.3', g: 'Czy u matki rozpoznano przed 65. rokiem życia:', t: 'Udar mózgu', k: 'Matka przed 65 r.ż.: udar', o: TNW },
+        { n: '3.4', t: 'Zawał serca', k: 'Matka przed 65 r.ż.: zawał', o: TNW }] },
+      { tytul: 'Nowotwory w rodzinie', pytania: [
+        { n: '4.1', t: 'Czy występowały w rodzinie (u rodziców, dzieci, rodzeństwa) nowotwory złośliwe?', k: 'Nowotwory w rodzinie', o: TNW }] },
+      { tytul: 'Nowotwory w rodzinie', wstep: 'Jakie nowotwory występowały u rodziców, dzieci albo rodzeństwa?', gdy: o => tak(o, '4.1'), pytania: [
+        { n: '4.2', t: 'Rak piersi', k: 'Rak piersi', o: TNW }, { n: '4.3', t: 'Rak jajnika', k: 'Rak jajnika', o: TNW },
+        { n: '4.4', t: 'Rak trzonu macicy', k: 'Rak trzonu macicy', o: TNW }, { n: '4.5', t: 'Rak jelita grubego lub odbytnicy', k: 'Rak jelita grubego lub odbytnicy', o: TNW },
+        { n: '4.6', t: 'Rak żołądka', k: 'Rak żołądka', o: TNW }, { n: '4.7', t: 'Rak nerki', k: 'Rak nerki', o: TNW }] },
+      { tytul: 'Jedzenie i picie', pytania: [
+        { n: '5.1', t: 'Czy pijesz min. 1,5 litra wody lub innych płynów (z wyłączeniem słodkich napojów) dziennie?', k: 'Min. 1,5 l płynów dziennie', o: TNT },
+        { n: '5.2', t: 'Czy ograniczasz spożycie tłuszczów zwierzęcych (np. masło, smalec) i zastępujesz je naturalnymi tłuszczami roślinnymi (np. olej rzepakowy, oliwa z oliwek)?', k: 'Tłuszcze roślinne zamiast zwierzęcych', o: TNT },
+        { n: '5.3', t: 'Czy ograniczasz spożycie soli do 5 gramów dziennie (jedna płaska łyżeczka)?', k: 'Ogranicza sól do 5 g', o: TNT },
+        { n: '5.4', t: 'Czy codziennie jesz warzywa i/lub owoce (z wyłączeniem ziemniaków)?', k: 'Codziennie warzywa lub owoce', o: TNT,
+          w: 'Porcja to np. jabłko, marchewka, garść truskawek, pół szklanki surówki albo szklanka soku.' }] },
+      { tytul: 'Ruch', pytania: [
+        { n: '6.1', t: 'Czy w tygodniu wykonujesz co najmniej 150 minut wysiłku umiarkowanego lub co najmniej 75 minut wysiłku intensywnego?', k: 'Ruch: 150 min umiarkowany lub 75 min intensywny', o: TNT,
+          w: 'Umiarkowany: oddech trochę przyspiesza, np. szybki marsz, taniec, jazda rowerem w normalnym tempie, noszenie ciężarów do 20 kg. Intensywny: oddech i serce bardzo przyspieszają, np. szybki bieg, aerobik, pływanie, piłka nożna, kopanie ziemi. 10 minut intensywnego liczy się jak 20 minut umiarkowanego.' }] },
+      { tytul: 'Alkohol', pytania: [
+        { n: '7.1', t: 'Czy spożywasz napoje alkoholowe w jakiejkolwiek postaci?', k: 'Pije alkohol', o: TN }] },
+      { tytul: 'Alkohol', wstep: PORCJA, gdy: o => tak(o, '7.1'), pytania: [
+        { n: '7.2', t: 'Jak często pijesz napoje zawierające alkohol?', k: 'Jak często', o: ['Raz w miesiącu lub rzadziej', '2-4 razy w miesiącu', '2-3 razy w tygodniu', 'Częściej niż 4 razy w tygodniu'] },
+        { n: '7.3', t: 'Ile porcji alkoholu wypijasz przeciętnie?', k: 'Porcji przeciętnie', o: ['1-2 porcje', '3-4 porcje', '5-6 porcji', '7-9 porcji', '10 lub więcej'] },
+        { n: '7.4', t: 'Jak często wypijasz 6 lub więcej porcji przy jednej okazji?', k: '6 lub więcej porcji naraz', o: ['Nigdy', 'Rzadziej niż raz w miesiącu', 'Raz w miesiącu', 'Raz w tygodniu', 'Codziennie lub prawie codziennie'] }] },
+      { tytul: 'Papierosy i nikotyna', pytania: [
+        { n: '8.1', t: 'Czy aktualnie palisz papierosy lub używasz wyrobów zawierających nikotynę?', k: 'Papierosy, nikotyna', o: [PAL_P, PAL_T, PAL_L, 'Nie'], wiele: 'Nie', w: 'Możesz zaznaczyć więcej niż jedną odpowiedź.' }] },
+      { tytul: 'Papierosy i nikotyna', gdy: pali, pytania: [
+        { n: '8.2', t: 'Ile miałeś/aś lat, gdy rozpocząłeś/aś palenie papierosów lub innych wyrobów tytoniowych?', k: 'Pali od roku życia', liczba: [5, c => Math.max(5, wiek(c)), 0], jedn: 'lat' },
+        { n: '8.3', t: 'Kiedy po obudzeniu wypalasz pierwszego papierosa lub inny wyrób tytoniowy?', k: 'Pierwszy papieros po obudzeniu', o: ['Krócej niż 5 minut', '5-30 minut', '30-60 minut', 'Dłużej niż 60 minut'] },
+        { n: '8.4', t: 'Ile sztuk papierosów lub innych wyrobów tytoniowych wypalasz każdego dnia?', k: 'Sztuk dziennie', o: ['Do 10', '11-20', '21-30', 'Powyżej 30'] }] },
+      { tytul: 'Papierosy i nikotyna', pytania: [
+        { n: '8.5', t: 'Czy paliłeś/aś papierosy lub inne wyroby tytoniowe w przeszłości?', k: 'Palił/a w przeszłości', o: TN },
+        { n: '8.6', t: 'Czy od momentu rzucenia palenia minęło ponad 15 lat?', k: 'Rzucił/a ponad 15 lat temu', o: TN, gdy: o => tak(o, '8.5') },
+        { n: '8.7', t: 'Czy w twojej obecności w domu lub/i pracy pali się papierosy lub inne wyroby tytoniowe?', k: 'Bierne palenie', o: TN }] },
+      { tytul: 'Wątroba i zabiegi', pytania: [
+        { n: '9', t: 'Czy było u ciebie podejrzenie lub rozpoznanie jakiejkolwiek choroby wątroby?', k: 'Choroba wątroby (też podejrzenie)', o: TN },
+        { n: '10', t: 'Czy byłeś/aś leczony/a w szpitalu co najmniej 3 razy?', k: 'W szpitalu co najmniej 3 razy', o: TN },
+        { n: '11', t: 'Czy kiedykolwiek miałeś/aś wykonany zabieg operacyjny lub badanie endoskopowe?', k: 'Operacja lub endoskopia', o: TN, w: 'Badanie endoskopowe to np. gastroskopia albo kolonoskopia.' },
+        { n: '12', t: 'Czy miałeś/aś przetaczaną krew lub produkty krwiopochodne przed rokiem 1992?', k: 'Przetoczenie krwi przed 1992', o: TN },
+        { n: '13', t: 'Czy kiedykolwiek miałeś/aś wykonany tatuaż lub piercing, albo inne zabiegi z naruszeniem ciągłości skóry?', k: 'Tatuaż, piercing, zabiegi na skórze', o: TN }] },
+      { tytul: 'Samopoczucie', wstep: 'Czy w ciągu ostatnich 2 tygodni występowały u Ciebie następujące problemy?', pytania: [
+        { n: '14.1', t: 'Zaniepokojenie z powodu swojego przygnębienia, depresyjnego nastroju lub poczucia beznadziei?', k: 'Przygnębienie, beznadzieja', o: TN },
+        { n: '14.2', t: 'Odczuwanie zmniejszonego zainteresowania lub przyjemności podczas wykonywania różnych czynności?', k: 'Mniejsze zainteresowanie, przyjemność', o: TN }] },
+      { tytul: 'Samopoczucie', wstep: WSTEP_PHQ, gdy: phq2, pytania: [
+        { n: '14.3', t: 'Niewielkie zainteresowanie lub odczuwanie przyjemności z wykonywania czynności', k: 'Małe zainteresowanie', o: CZESTO },
+        { n: '14.4', t: 'Uczucie smutku, przygnębienia lub beznadziejności', k: 'Smutek, przygnębienie', o: CZESTO },
+        { n: '14.5', t: 'Kłopoty z zaśnięciem lub przerywany albo zbyt długi sen', k: 'Sen', o: CZESTO }] },
+      { tytul: 'Samopoczucie', wstep: WSTEP_PHQ, gdy: phq2, pytania: [
+        { n: '14.6', t: 'Uczucie zmęczenia lub brak energii', k: 'Zmęczenie', o: CZESTO },
+        { n: '14.7', t: 'Brak apetytu lub przejadanie się', k: 'Apetyt', o: CZESTO },
+        { n: '14.8', t: 'Poczucie niezadowolenia z siebie lub uczucie, że jesteś do niczego albo że zawiodłeś/aś siebie lub rodzinę', k: 'Niezadowolenie z siebie', o: CZESTO }] },
+      { tytul: 'Samopoczucie', wstep: WSTEP_PHQ, gdy: phq2, pytania: [
+        { n: '14.9', t: 'Problemy ze skupieniem się, np. przy czytaniu gazety lub oglądaniu telewizji', k: 'Skupienie', o: CZESTO },
+        { n: '14.10', t: 'Poruszanie się lub mówienie tak wolno, że inni mogliby to zauważyć? Albo wręcz przeciwnie – niemożność usiedzenia w miejscu lub podenerwowanie powodujące ruchliwość znacznie większą niż zwykle', k: 'Spowolnienie albo pobudzenie', o: CZESTO },
+        { n: '14.11', t: 'Myśli, że lepiej byłoby umrzeć albo chęć zrobienia sobie jakiejś krzywdy', k: 'Myśli o śmierci lub zrobieniu sobie krzywdy', o: CZESTO }] },
+      { tytul: 'Pamięć', wstep: 'Czy zaobserwowałeś (lub Twoi bliscy to zauważyli), że:', gdy: (o, c) => wiek(c) >= 60, pytania: [
+        { n: '15', t: 'masz problem z zapamiętywaniem i/lub przypomnieniem sobie powszechnie znanych nazw lub zwyczajowo używanych słów?', k: 'Kłopot z pamięcią, słowami', o: TN },
+        { n: '16', t: 'masz problem z planowaniem i realizacją aktywności zawodowych lub czynności dnia codziennego (np. robienie zakupów, sprzątanie, przygotowywanie posiłków, opłacanie rachunków)?', k: 'Kłopot z codziennymi czynnościami', o: TN },
+        { n: '17', t: 'zdarza Ci się być zdezorientowanym co do miejsca i czasu (niewłaściwe określenie miejsca, w którym się znajdujesz lub nieznajomość aktualnej pełnej daty dnia – dzień, miesiąc, rok)?', k: 'Dezorientacja co do miejsca i czasu', o: TN }] }
+    ];
+    const PYT = {};
+    EKRANY.forEach(e => e.pytania.forEach(p => { PYT[p.n] = p; }));
+
+    // ekrany z pytaniami, które widać przy tych odpowiedziach
+    function ekrany(o, c) {
+      return EKRANY.filter(e => !e.gdy || e.gdy(o, c))
+        .map(e => ({ tytul: e.tytul, wstep: e.wstep || '', pytania: e.pytania.filter(p => !p.gdy || p.gdy(o, c)) }))
+        .filter(e => e.pytania.length);
+    }
+    const widoczne = (o, c) => [].concat(...ekrany(o, c).map(e => e.pytania.map(p => p.n)));
+    const zakres = (p, c) => p.liczba.map(x => (typeof x === 'function' ? x(c) : x));
+    // '' = dobrze, inaczej powód
+    function blad(n, v, c) {
+      const p = PYT[n];
+      if (!p) return 'Nieznane pytanie';
+      if (p.liczba) {
+        if (v == null || v === '') return 'Wpisz liczbę';
+        const [a, b, m] = zakres(p, c);
+        if (typeof v !== 'number' || !isFinite(v)) return 'Wpisz liczbę';
+        if (v < a || v > b) return 'Sprawdź: od ' + a + ' do ' + b + ' ' + p.jedn;
+        return Math.abs(v * Math.pow(10, m) - Math.round(v * Math.pow(10, m))) > 1e-6 ? (m ? 'Najwyżej jedna cyfra po przecinku' : 'Wpisz liczbę całkowitą') : '';
+      }
+      if (p.wiele) {
+        if (!Array.isArray(v) || !v.length) return 'Zaznacz odpowiedź';
+        return v.every(x => p.o.includes(x)) && !(v.includes(p.wiele) && v.length > 1) ? '' : 'Zaznacz odpowiedź';
+      }
+      return p.o.includes(v) ? '' : 'Zaznacz odpowiedź';
+    }
+    const braki = (o, c) => widoczne(o, c).filter(n => blad(n, o[n], c));
+    // bez odpowiedzi na pytania, których już nie widać (ktoś zmienił „Tak” na „Nie”), i bez śmieci spoza ankiety
+    function czysc(o, c) {
+      let w = Object.assign({}, o);
+      for (let i = 0; i < 6; i++) {
+        const v = widoczne(w, c), n = {};
+        v.forEach(k => { if (w[k] != null && w[k] !== '') n[k] = w[k]; });
+        const bez = Object.keys(n).length === Object.keys(w).length;
+        w = n;
+        if (bez) break;
+      }
+      return w;
+    }
+
+    const pkt = (o, n, t) => { const i = PYT[n].o.indexOf(o[n]); return i < 0 ? null : t[i]; };
+    const suma = l => (l.some(x => x == null) ? null : l.reduce((a, b) => a + b, 0));
+    function wyniki(o, c) {
+      const w = { wiek: wiek(c) };
+      const h = o['1.1'], m = o['1.2'];
+      w.bmi = h > 0 && m > 0 ? m / ((h / 100) * (h / 100)) : null;
+      w.auditc = o['7.1'] === 'Nie' ? 0 : tak(o, '7.1') ? suma([pkt(o, '7.2', [1, 2, 3, 4]), pkt(o, '7.3', [0, 1, 2, 3, 4]), pkt(o, '7.4', [0, 1, 2, 3, 4])]) : null;
+      w.auditProg = c.plec === 'K' ? 4 : 5;
+      w.auditDodatni = w.auditc != null && w.auditc >= w.auditProg;
+      w.hsi = pali(o) ? suma([pkt(o, '8.3', [3, 2, 1, 0]), pkt(o, '8.4', [0, 1, 2, 3])]) : null;
+      w.phq2 = phq2(o);
+      w.phq9 = w.phq2 ? suma(['14.3', '14.4', '14.5', '14.6', '14.7', '14.8', '14.9', '14.10', '14.11'].map(n => pkt(o, n, [0, 1, 2, 3]))) : null;
+      w.krzywda = w.phq2 && pkt(o, '14.11', [0, 1, 2, 3]) > 0;
+      w.hcv = ['9', '10', '11', '12', '13'].filter(n => tak(o, n));
+      w.minicog = ['15', '16', '17'].some(n => tak(o, n));
+      return w;
+    }
+
+    // Przewidywane badania. Wiążącą listę daje system P1 po zapisaniu ankiety; tu jest podpowiedź dla personelu
+    // (kryteria: Dz.U. 2025 poz. 584 i opisy badań PTMR na mojezdrowiewpoz.pl).
+    const liczbaPl = (x, m) => x.toFixed(m).replace('.', ',');
+    function badania(o, c) {
+      const w = wyniki(o, c), l = [];
+      ['Morfologia krwi', 'Glukoza', 'Kreatynina z eGFR', 'Lipidogram', 'TSH', 'Badanie ogólne moczu'].forEach(n => l.push({ nazwa: n, grupa: 'podstawowe', powod: 'u każdego' }));
+      const r = (nazwa, powod, uwaga) => l.push({ nazwa, grupa: 'rozszerzone', powod, uwaga: uwaga || '' });
+      const watroba = [];
+      if (w.bmi != null && w.bmi >= 25 - 1e-9) watroba.push('BMI ' + liczbaPl(w.bmi, 1));
+      if (w.auditDodatni) watroba.push('AUDIT-C ' + w.auditc + ' pkt');
+      if (watroba.length) ['ALAT', 'AspAT', 'GGTP'].forEach(n => r(n, watroba.join(', ')));
+      if (w.hcv.length) r('Przeciwciała anty-HCV', 'odpowiedź „Tak” w pyt. ' + w.hcv.join(', '));
+      if (c.plec === 'M' && w.wiek >= 50) r('PSA całkowity', 'mężczyzna, ' + w.wiek + ' lat', w.wiek === 50 ? 'rocznikowo równo 50 lat – sprawdź na liście z P1' : '');
+      if (w.wiek >= 20 && w.wiek <= 40) r('Lipoproteina(a)', 'wiek 20–40 lat', 'raz w życiu – sprawdź, czy nie była już robiona');
+      return l;
+    }
+
+    // na co personel ma zwrócić uwagę: [poziom, tekst]
+    function uwagi(o, c) {
+      const w = wyniki(o, c), l = [];
+      if (w.krzywda) l.push(['pilne', 'Pacjent zaznaczył myśli o śmierci albo o zrobieniu sobie krzywdy (pyt. 14.11: „' + o['14.11'] + '”). Poproś lekarza, zanim pacjent wyjdzie z przychodni.']);
+      if (w.phq9 != null && w.phq9 >= 10) l.push(['wazne', 'PHQ-9: ' + w.phq9 + ' pkt (' + (w.phq9 >= 20 ? 'ciężka' : w.phq9 >= 15 ? 'umiarkowanie ciężka' : 'umiarkowana') + ' depresja według skali) – przekaż lekarzowi.']);
+      if (w.bmi != null && (w.bmi < 14 || w.bmi > 60)) l.push(['wazne', 'BMI ' + liczbaPl(w.bmi, 1) + ' – sprawdź, czy wzrost i waga są dobrze wpisane.']);
+      if (w.auditDodatni) l.push(['info', 'AUDIT-C: ' + w.auditc + ' pkt (próg ' + w.auditProg + ') – picie ryzykowne, temat na wizytę podsumowującą.']);
+      if (w.hsi != null && w.hsi >= 5) l.push(['info', 'HSI: ' + w.hsi + ' pkt – silne uzależnienie od nikotyny.']);
+      if (w.minicog) l.push(['info', 'Kłopoty z pamięcią – na wizycie podsumowującej trzeba wykonać mini-COG.']);
+      return l;
+    }
+    const odpTekst = (n, v) => { const p = PYT[n]; return v == null || v === '' ? '—' : p.liczba ? liczbaPl(v, v % 1 ? 1 : 0) + ' ' + p.jedn : Array.isArray(v) ? v.join(', ') : String(v); };
+    return { WERSJA, EKRANY, PYT, ekrany, widoczne, zakres, blad, braki, czysc, wyniki, badania, uwagi, odpTekst, wiek, liczbaPl };
+  })();
+  // RDZEN-KONIEC
+
+  const $ = id => document.getElementById(id);
+  const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const KLUCZ_PARY = 'nmg-mzt-para', KLUCZ_LITER = 'nmg-mzt-litery', BEZ_RUCHU = 20 * 60000;
+  const pamiec = { wez(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }, daj(k, v) { try { if (v == null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch (e) { /* bez pamięci */ } } };
+
+  // sesja – jedna ankieta jednego pacjenta; null = tablet czeka
+  let sesja = null, widok = 'laczenie', koniecPary = false, ruch = Date.now();
+
+  // ───────────── połączenie z komputerem rejestracji ─────────────
+  // Kod QR: adres strony + #<komputer>.<klucz>. To, co po #, nie trafia na żaden serwer. Wszystko w obie strony jest szyfrowane.
+  const wzor = /^nmz-[a-z0-9]{16,}\.[A-Za-z0-9_-]{40,}$/;
+  const zHasza = decodeURIComponent(location.hash.slice(1));
+  if (wzor.test(zHasza)) pamiec.daj(KLUCZ_PARY, zHasza);
+  if (location.hash) history.replaceState(null, '', location.pathname + location.search);   // klucz znika z paska adresu
+  const para = String((wzor.test(zHasza) && zHasza) || pamiec.wez(KLUCZ_PARY) || '').split('.');
+  let klucz = null, peer = null, conn = null, prob = 0, polaczony = false;
+  const zB64 = s => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/') + '==='.slice((s.length + 3) % 4)), c => c.charCodeAt(0));
+  const aad = kier => new TextEncoder().encode(para[0] + '|' + kier);
+  async function wyslij(o) {
+    const c = conn;
+    if (!c || !c.open) return false;
+    const iv = crypto.getRandomValues(new Uint8Array(12));
+    const d = await crypto.subtle.encrypt({ name: 'AES-GCM', iv, additionalData: aad('t') }, klucz, new TextEncoder().encode(JSON.stringify(o)));
+    if (!c.open) return false;
+    c.send({ iv, d: new Uint8Array(d) });
+    return true;
+  }
+  function siec(tekst) { $('siec').hidden = !tekst; $('siec').textContent = tekst || ''; }
+  const urzadzenie = () => { const u = navigator.userAgent; if (/iPad/.test(u) || (/Macintosh/.test(u) && navigator.maxTouchPoints > 1)) return 'iPad'; if (/iPhone/.test(u)) return 'iPhone'; return /Android/.test(u) ? 'tablet z Androidem' : /Windows/.test(u) ? 'Windows' : 'tablet'; };
+
+  function start() {
+    peer = new window.Peer(undefined, { debug: 0 });
+    peer.on('open', polacz);
+    peer.on('disconnected', () => { if (!koniecPary) setTimeout(() => { if (peer && !peer.destroyed && peer.disconnected) peer.reconnect(); }, 2000); });
+    peer.on('error', e => {
+      const t = e && e.type;
+      if (koniecPary) return;
+      if (t === 'peer-unavailable') { rozlaczony('Komputer rejestracji nie odpowiada. Otwórz na nim Optimed – połączę się sam.'); setTimeout(polacz, 4000); return; }
+      rozlaczony('Brak połączenia z internetem. Próbuję ponownie.');
+      setTimeout(() => { if (koniecPary) return; if (!peer || peer.destroyed) start(); else if (peer.disconnected) peer.reconnect(); }, 5000);
+    });
+  }
+  function rozlaczony(t) {
+    polaczony = false;
+    siec(sesja && widok !== 'koniec' ? 'Chwilowo bez połączenia. Możesz wypełniać dalej – odpowiedzi wyślą się same.' : t);
+    if (!sesja) pokaz();
+  }
+  function polacz() {
+    if (koniecPary || !peer || peer.destroyed || (conn && conn.open)) return;
+    if (peer.disconnected) { peer.reconnect(); return; }
+    const c = peer.connect(para[0], { reliable: true, serialization: 'binary' });
+    conn = c;
+    const limit = setTimeout(() => { if (!c.open && conn === c) { try { c.close(); } catch (e) { /* nic */ } conn = null; polacz(); } }, 15000);
+    c.on('open', () => { clearTimeout(limit); wyslij({ t: 'witaj', urz: urzadzenie(), wersja: RDZEN.WERSJA, sesja: sesja ? sesja.id : null }); });
+    c.on('data', async m => {
+      let o;
+      try { o = JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: new Uint8Array(m.iv), additionalData: aad('k') }, klucz, new Uint8Array(m.d)))); } catch (e) { return; }
+      if (conn === c) odbierz(o);
+    });
+    c.on('close', () => {
+      clearTimeout(limit);
+      if (conn !== c || koniecPary) return;
+      conn = null;
+      rozlaczony('Połączenie przerwane. Łączę ponownie.');
+      setTimeout(polacz, Math.min(10000, 1200 * (++prob)));
+    });
+  }
+  function odbierz(o) {
+    if (o.t === 'witaj') {
+      polaczony = true; prob = 0; siec('');
+      if (o.wersja !== RDZEN.WERSJA) { pokaz('wersja'); return; }
+      if (sesja) oddaj(); else pokaz();
+    } else if (o.t === 'ankieta') {
+      if (sesja && sesja.id === o.sesja && !o.popraw) return;
+      zacznij(o);
+    } else if (o.t === 'przyjeto') {
+      if (sesja && sesja.id === o.sesja) { sesja = null; pokaz('dziekuje'); }
+    } else if (o.t === 'przerwij') {
+      if (sesja && sesja.id === o.sesja) { sesja = null; pokaz(); }
+    } else if (o.t === 'odlacz') {
+      koniecPary = true; sesja = null; pamiec.daj(KLUCZ_PARY, null); pokaz();
+      try { conn.close(); peer.destroy(); } catch (e) { /* nic */ }
+    }
+  }
+  // stan ankiety do komputera: po każdym ekranie i po ponownym połączeniu
+  function oddaj() {
+    if (!sesja) return;
+    const e = RDZEN.ekrany(sesja.odp, sesja.ctx);
+    wyslij({ t: widok === 'koniec' ? 'gotowe' : 'postep', sesja: sesja.id, odp: RDZEN.czysc(sesja.odp, sesja.ctx), ekran: widok === 'spis' ? e.length : sesja.ekran, ile: e.length, tytul: widok === 'ankieta' && e[sesja.ekran] ? e[sesja.ekran].tytul : widok === 'start' ? '' : 'Sprawdzenie' });
+  }
+
+  // ───────────── ankieta ─────────────
+  function zacznij(o) {
+    sesja = { id: o.sesja, nr: String(o.nr || '').replace(/\D/g, ''), ctx: { rok: o.rok, plec: o.plec, dzis: o.dzis }, odp: Object.assign({}, o.odp), ekran: 0 };
+    ruch = Date.now();
+    pokaz(o.popraw ? 'spis' : Object.keys(sesja.odp).length ? 'ankieta' : 'start');
+    if (widok === 'ankieta') {   // wznowienie: pierwszy ekran z brakiem
+      const e = ekr(); const i = e.findIndex(x => x.pytania.some(p => RDZEN.blad(p.n, sesja.odp[p.n], sesja.ctx)));
+      if (i < 0) pokaz('spis'); else { sesja.ekran = i; pokaz('ankieta'); }
+    }
+    oddaj();
+  }
+  const ekr = () => RDZEN.ekrany(sesja.odp, sesja.ctx);
+  const braki = e => e.pytania.filter(p => RDZEN.blad(p.n, sesja.odp[p.n], sesja.ctx));
+  function ustaw(n, v) { sesja.odp[n] = v; if (v == null) delete sesja.odp[n]; }
+
+  function pokaz(w) {
+    if (w) widok = w;
+    else if (koniecPary || !klucz) widok = 'bezpary';
+    else if (!sesja) widok = polaczony ? 'czeka' : 'laczenie';
+    const sr = $('sr');
+    if (widok === 'spis' && sesja) sesja.poprawka = false;
+    $('stopka').hidden = widok !== 'ankieta' && widok !== 'spis';
+    $('ile').textContent = ''; $('tytul').textContent = 'Moje Zdrowie'; $('pasek').style.width = widok === 'koniec' ? '100%' : '0';
+    const cale = (znak, h, t, reszta) => { sr.innerHTML = '<div class="cale">' + znak + '<h2>' + h + '</h2>' + t.map(x => '<p>' + x + '</p>').join('') + (reszta || '') + '</div>'; };
+    const IK = '<svg class="znak" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.5s-7.5-4.6-7.5-10.2A4.3 4.3 0 0 1 12 7.6a4.3 4.3 0 0 1 7.5 2.7c0 5.6-7.5 10.2-7.5 10.2z"/><path d="M4.8 12.5h4l1.6-2.8 2.4 5 1.6-2.2h4.6"/></svg>';
+    const OK = '<svg class="znak ok" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9.5"/><path d="M7.5 12.4l3 3 6-6.4"/></svg>';
+    $('main').scrollTop = 0;
+    if (widok === 'bezpary') cale(IK, 'Połącz tablet z komputerem', ['W Optimedzie kliknij „Moje Zdrowie”, potem „Połącz tablet” i zeskanuj aparatem tabletu kod z ekranu.']);
+    else if (widok === 'laczenie') cale(IK, 'Łączę z komputerem rejestracji', ['Na komputerze musi być otwarty Optimed.']);
+    else if (widok === 'czeka') cale(IK, 'Tablet gotowy', ['Ankieta pojawi się tutaj, gdy rejestracja wyśle ją z Optimedu.']);
+    else if (widok === 'wersja') { $('ile').textContent = ''; cale(IK, 'Odśwież stronę', ['Na komputerze jest inna wersja ankiety niż na tablecie.'], '<button class="kr" id="odsw">Odśwież</button>'); $('odsw').onclick = () => location.reload(); }
+    else if (widok === 'start') {
+      cale(IK, 'Dzień dobry', ['To ankieta programu „Moje Zdrowie – bilans zdrowia osoby dorosłej”. Na jej podstawie dobieramy badania.', 'Jeśli pytanie jest niejasne, poproś o pomoc pracownika przychodni.'],
+        '<p class="drobne">' + (sesja.nr ? 'Numer pacjenta: <b>' + esc(sesja.nr) + '</b>. ' : '') + 'Rok urodzenia: <b>' + esc(sesja.ctx.rok) + '</b>. Jeśli to nie Ty, oddaj tablet w rejestracji.</p><button class="kr dalej gotowy" id="zacz" style="margin-left:0">Zaczynamy</button>');
+      $('zacz').onclick = () => { sesja.ekran = 0; pokaz('ankieta'); oddaj(); };
+    } else if (widok === 'koniec') cale(OK, 'Dziękujemy', [polaczony ? 'Wysyłam odpowiedzi. Oddaj tablet w rejestracji.' : 'Oddaj tablet w rejestracji. Odpowiedzi wyślą się, gdy wróci połączenie.']);
+    else if (widok === 'dziekuje') { cale(OK, 'Dziękujemy', ['Odpowiedzi są już w rejestracji. Oddaj tablet pracownikowi.']); $('pasek').style.width = '100%'; setTimeout(() => { if (widok === 'dziekuje') pokaz(); }, 45000); }
+    else if (widok === 'ankieta') rysujEkran();
+    else if (widok === 'spis') rysujSpis();
+  }
+
+  function rysujEkran() {
+    const E = ekr();
+    sesja.ekran = Math.max(0, Math.min(sesja.ekran, E.length - 1));
+    const e = E[sesja.ekran];
+    $('tytul').textContent = e.tytul;
+    $('ile').textContent = 'Strona ' + (sesja.ekran + 1) + ' z ' + E.length;
+    $('pasek').style.width = Math.round(sesja.ekran / E.length * 100) + '%';
+    const grupowe = e.pytania.some(p => p.g);
+    $('sr').innerHTML = (e.wstep ? '<p class="wstep' + (e.wstep.length > 130 ? ' mala' : '') + '">' + esc(e.wstep) + '</p>' : '') + e.pytania.map(p => {
+      const v = sesja.odp[p.n];
+      let pole;
+      if (p.liczba) pole = '<div class="liczba"><input id="p' + p.n + '" data-n="' + p.n + '" inputmode="' + (p.liczba[2] ? 'decimal' : 'numeric') + '" autocomplete="off" maxlength="5" aria-labelledby="h' + p.n + '" value="' + (v == null ? '' : String(v).replace('.', ',')) + '"><span>' + p.jedn + '</span></div>';
+      else {
+        const rzad = p.o.length <= 3 && p.o.every(x => x.length < 19);
+        pole = '<div class="odp' + (rzad ? ' rzad' + (p.o.length === 3 ? ' trzy' : '') : '') + (p.wiele ? ' wiele' : '') + '" style="--n:' + p.o.length + '" role="' + (p.wiele ? 'group' : 'radiogroup') + '" aria-labelledby="h' + p.n + '">' +
+          p.o.map((x, i) => '<button type="button" role="' + (p.wiele ? 'checkbox' : 'radio') + '" data-n="' + p.n + '" data-i="' + i + '" aria-checked="' + (p.wiele ? (v || []).includes(x) : v === x) + '">' + esc(x) + '</button>').join('') + '</div>';
+      }
+      return '<section class="pyt' + (grupowe ? ' wgr' : '') + '" data-p="' + p.n + '">' + (p.g ? '<p class="grupa">' + esc(p.g) + '</p>' : '') + '<h2 id="h' + p.n + '">' + esc(p.t) + '</h2>' + (p.w ? '<p class="wyj">' + esc(p.w) + '</p>' : '') + pole + '<p class="bl" hidden></p></section>';
+    }).join('');
+    $('wstecz').textContent = 'Wstecz';
+    $('dalej').textContent = sesja.ekran === E.length - 1 || sesja.poprawka ? (sesja.poprawka ? 'Zapisz zmianę' : 'Sprawdź odpowiedzi') : 'Dalej';
+    odswiezDalej();
+  }
+  function odswiezDalej() { const e = ekr()[sesja.ekran]; $('dalej').classList.toggle('gotowy', widok === 'spis' || (e && !braki(e).length)); }
+  function pokazBraki(e) {
+    const b = braki(e).map(p => p.n);
+    document.querySelectorAll('.pyt').forEach(s => {
+      const n = s.dataset.p, zle = b.includes(n), bl = s.querySelector('.bl');
+      s.classList.toggle('brak', zle); bl.hidden = !zle; bl.textContent = zle ? RDZEN.blad(n, sesja.odp[n], sesja.ctx) : '';
+    });
+    const s = document.querySelector('.pyt.brak');
+    if (s) { s.scrollIntoView({ block: 'center', behavior: 'smooth' }); const i = s.querySelector('input'); if (i) i.focus({ preventScroll: true }); }
+  }
+
+  function rysujSpis() {
+    const E = ekr();
+    $('tytul').textContent = 'Sprawdź odpowiedzi';
+    $('ile').textContent = 'Jeśli coś się nie zgadza, dotknij „Zmień”';
+    $('pasek').style.width = '100%';
+    const gr = [];
+    E.forEach((e, i) => { const g = gr[gr.length - 1]; if (g && g.tytul === e.tytul) g.pytania = g.pytania.concat(e.pytania); else gr.push({ tytul: e.tytul, i, pytania: e.pytania }); });
+    $('sr').innerHTML = gr.map(g => '<section class="spis"><h3>' + esc(g.tytul) + '<button type="button" data-ekran="' + g.i + '">Zmień</button></h3><dl>' +
+      g.pytania.map(p => '<div><dt>' + esc(p.k) + '</dt><dd>' + esc(RDZEN.odpTekst(p.n, sesja.odp[p.n])) + '</dd></div>').join('') + '</dl></section>').join('');
+    $('wstecz').textContent = 'Wstecz';
+    $('dalej').textContent = 'Gotowe, wyślij';
+    odswiezDalej();
+  }
+
+  $('sr').addEventListener('click', ev => {
+    const z = ev.target.closest('[data-ekran]');
+    if (z) { sesja.ekran = +z.dataset.ekran; sesja.poprawka = true; pokaz('ankieta'); return; }
+    const b = ev.target.closest('.odp button');
+    if (!b || !sesja) return;
+    const p = RDZEN.PYT[b.dataset.n], x = p.o[+b.dataset.i], E0 = RDZEN.widoczne(sesja.odp, sesja.ctx).join();
+    if (p.wiele) {
+      let v = (sesja.odp[p.n] || []).slice();
+      v = v.includes(x) ? v.filter(y => y !== x) : x === p.wiele ? [x] : v.filter(y => y !== p.wiele).concat(x);
+      v.sort((a, c) => p.o.indexOf(a) - p.o.indexOf(c));
+      ustaw(p.n, v.length ? v : null);
+    } else ustaw(p.n, x);
+    const wiel = p.wiele ? sesja.odp[p.n] || [] : [x];
+    b.parentNode.querySelectorAll('button').forEach(q => q.setAttribute('aria-checked', String(wiel.includes(p.o[+q.dataset.i]))));
+    const s = b.closest('.pyt'); s.classList.remove('brak'); s.querySelector('.bl').hidden = true;
+    // pytanie dodatkowe na tym samym ekranie (8.6) pojawia się od razu pod spodem
+    const na = [...document.querySelectorAll('.pyt')].map(q => q.dataset.p).join(), ma = ekr()[sesja.ekran].pytania.map(q => q.n).join();
+    if (E0 !== RDZEN.widoczne(sesja.odp, sesja.ctx).join() && na !== ma) { const t = $('main').scrollTop; rysujEkran(); $('main').scrollTop = t; }
+    odswiezDalej();
+    const nast = ekr()[sesja.ekran].pytania.find(q => RDZEN.blad(q.n, sesja.odp[q.n], sesja.ctx));
+    if (!p.wiele && nast) { const el = document.querySelector('.pyt[data-p="' + nast.n + '"]'); if (el && el.getBoundingClientRect().bottom > $('main').getBoundingClientRect().bottom) el.scrollIntoView({ block: 'center', behavior: 'smooth' }); }
+  });
+  $('sr').addEventListener('input', ev => {
+    const i = ev.target.closest('.liczba input'); if (!i || !sesja) return;
+    const t = i.value.replace(/[^\d.,]/g, ''); if (t !== i.value) i.value = t;
+    ustaw(i.dataset.n, t === '' ? null : /^\d+([.,]\d*)?$/.test(t) ? parseFloat(t.replace(',', '.')) : NaN);
+    i.closest('.pyt').classList.remove('brak'); i.closest('.pyt').querySelector('.bl').hidden = true;
+    odswiezDalej();
+  });
+  $('sr').addEventListener('keydown', ev => {
+    if (ev.key !== 'Enter' || !ev.target.matches('.liczba input')) return;
+    const l = [...document.querySelectorAll('.liczba input')], n = l[l.indexOf(ev.target) + 1];
+    if (n) n.focus(); else { ev.target.blur(); $('dalej').click(); }
+  });
+  $('dalej').onclick = () => {
+    if (!sesja) return;
+    if (widok === 'spis') {
+      const E = ekr(), i = E.findIndex(e => braki(e).length);
+      if (i >= 0) { sesja.ekran = i; pokaz('ankieta'); pokazBraki(E[i]); return; }
+      sesja.odp = RDZEN.czysc(sesja.odp, sesja.ctx);
+      pokaz('koniec'); oddaj(); return;
+    }
+    const E = ekr(), e = E[sesja.ekran];
+    if (braki(e).length) { pokazBraki(e); return; }
+    if (sesja.poprawka && !(E[sesja.ekran + 1] && E[sesja.ekran + 1].tytul === e.tytul)) {   // po „Zmień”: tylko ten dział i to, co się przez zmianę otworzyło
+      const i = E.findIndex(x => braki(x).length);
+      if (i < 0) pokaz('spis'); else { sesja.ekran = i; pokaz('ankieta'); }
+      oddaj(); return;
+    }
+    if (sesja.ekran >= E.length - 1) { pokaz('spis'); oddaj(); return; }
+    sesja.ekran++; pokaz('ankieta'); oddaj();
+  };
+  $('wstecz').onclick = () => {
+    if (!sesja) return;
+    if (widok === 'spis') { sesja.ekran = ekr().length - 1; pokaz('ankieta'); return; }
+    if (sesja.ekran === 0) { pokaz('start'); return; }
+    sesja.ekran--; pokaz('ankieta'); oddaj();
+  };
+  const litery = d => { document.body.classList.toggle('duze', d); $('litery').setAttribute('aria-pressed', String(d)); };
+  $('litery').onclick = () => { const d = !document.body.classList.contains('duze'); litery(d); pamiec.daj(KLUCZ_LITER, d ? '1' : null); };
+  litery(pamiec.wez(KLUCZ_LITER) === '1');
+
+  // tablet zostawiony bez opieki: odpowiedzi znikają z ekranu, szkic zostaje na komputerze rejestracji
+  document.addEventListener('pointerdown', () => { ruch = Date.now(); }, true);
+  setInterval(() => { if (sesja && widok !== 'koniec' && polaczony && Date.now() - ruch > BEZ_RUCHU) { oddaj(); wyslij({ t: 'bezruchu', sesja: sesja.id }); sesja = null; pokaz(); } }, 15000);
+  // ekran nie gaśnie w trakcie ankiety
+  let blokada = null;
+  const niegas = () => { if (!('wakeLock' in navigator) || blokada || document.visibilityState !== 'visible') return; navigator.wakeLock.request('screen').then(b => { blokada = b; b.addEventListener('release', () => { blokada = null; }); }).catch(() => {}); };
+  document.addEventListener('pointerdown', niegas);
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { niegas(); if (peer && peer.disconnected && !peer.destroyed) peer.reconnect(); else polacz(); } });
+  window.addEventListener('pagehide', () => { try { if (peer) peer.destroy(); } catch (e) { /* nic */ } });
+
+  if (!window.crypto || !crypto.subtle || !window.Peer) { $('sr').innerHTML = '<div class="cale"><h2>Ta przeglądarka nie zadziała</h2><p>' + (window.Peer ? 'Otwórz stronę w aktualnym Chrome albo Safari.' : 'Nie wczytała się część strony. Sprawdź internet i odśwież.') + '</p></div>'; return; }
+  if (!para[0] || !para[1]) { pokaz(); return; }
+  crypto.subtle.importKey('raw', zB64(para[1]), 'AES-GCM', false, ['encrypt', 'decrypt']).then(k => { klucz = k; pokaz(); start(); }).catch(() => { pamiec.daj(KLUCZ_PARY, null); pokaz(); });
+})();
+</script>
+</body>
+</html>
